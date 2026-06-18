@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>StickModel — Engineering Blog</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet"/>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --orange:#e88b2c;--dark:#111827;--muted:#6b7280;--border:#e5e7eb;
+  --bg:#f9fafb;--white:#fff;--green:#16a34a;--green-bg:#f0fdf4;
+  --draft-bg:#fffbeb;--draft:#92400e;--danger:#dc2626;--blue:#1d4ed8;--blue-bg:#eff6ff;
+}
+body{font-family:'Inter',sans-serif;background:#fff;color:var(--dark);min-height:100vh;}
+a{text-decoration:none;color:inherit;}button{cursor:pointer;font-family:'Inter',sans-serif;}
+.hidden{display:none!important;}
+
+/* ── NAV ── */
+.sm-nav{
+  position:sticky;top:0;z-index:100;
+  display:flex;align-items:center;justify-content:space-between;
+  padding:0 48px;height:58px;background:#fff;border-bottom:1px solid var(--border);
+}
+.sm-logo{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:700;color:var(--orange);text-decoration:none;}
+.sm-logo svg{width:26px;height:26px;flex-shrink:0;}
+.sm-links{display:flex;gap:32px;}
+.sm-links span{font-size:11px;font-weight:500;letter-spacing:.1em;color:var(--muted);text-transform:uppercase;cursor:pointer;}
+.sm-links span.active{color:var(--orange);border-bottom:2px solid var(--orange);padding-bottom:15px;}
+.nav-right{display:flex;align-items:center;gap:10px;}
+.admin-chip{font-size:10px;font-weight:700;background:var(--orange);color:#fff;padding:4px 10px;border-radius:3px;letter-spacing:.05em;}
+.btn-signin{font-size:11px;font-weight:600;background:var(--orange);color:#fff;border:none;padding:8px 18px;border-radius:3px;letter-spacing:.06em;text-transform:uppercase;}
+.btn-signout{font-size:11px;font-weight:500;background:transparent;color:var(--muted);border:1px solid var(--border);padding:7px 14px;border-radius:3px;}
+
+/* ── SCREENS ── */
+.screen{display:none;}
+.screen.on{display:block;}
+
+/* ── LISTING HERO ── */
+.hero{
+  padding:52px 48px 44px;
+  background-image:linear-gradient(rgba(0,0,0,.022) 1px,transparent 1px),linear-gradient(90deg,rgba(0,0,0,.022) 1px,transparent 1px);
+  background-size:28px 28px;
+}
+.hero-inner{display:flex;align-items:flex-end;justify-content:space-between;gap:24px;flex-wrap:wrap;}
+.section-label{font-size:10px;font-weight:600;letter-spacing:.14em;color:var(--orange);text-transform:uppercase;border-left:3px solid var(--orange);padding-left:10px;margin-bottom:10px;border-radius:0;}
+.headline{font-size:52px;font-weight:800;text-transform:uppercase;letter-spacing:-.02em;line-height:1.05;}
+.hero-sub{font-size:13px;color:var(--muted);margin-top:10px;font-style:italic;max-width:480px;}
+
+/* ── FILTER BAR ── */
+.filter-bar{display:flex;align-items:center;gap:8px;padding:18px 48px 0;}
+.pill{padding:6px 18px;border-radius:100px;border:1px solid var(--border);font-size:12px;font-weight:500;color:var(--muted);background:#fff;cursor:pointer;transition:all .15s;}
+.pill.active{background:var(--dark);color:#fff;border-color:var(--dark);}
+.post-count{margin-left:auto;font-size:12px;color:var(--muted);}
+
+/* ── CARD GRID ── */
+.card-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;padding:24px 48px 56px;}
+.card{border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#fff;cursor:pointer;transition:transform .18s,box-shadow .18s;}
+.card:hover{transform:translateY(-4px);box-shadow:0 10px 28px rgba(0,0,0,.1);}
+.card-img{width:100%;aspect-ratio:16/9;object-fit:cover;background:var(--bg);display:block;}
+.card-body{padding:16px 18px 18px;}
+.card-meta{font-size:10px;color:var(--orange);font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:7px;}
+.card-title{font-size:14px;font-weight:700;line-height:1.35;margin-bottom:7px;color:var(--dark);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.card-excerpt{font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
+.card-foot{display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid var(--border);}
+.author-row{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);}
+.avatar{width:24px;height:24px;border-radius:50%;background:var(--dark);color:#fff;display:flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;flex-shrink:0;}
+.read-more{font-size:11px;color:var(--orange);font-weight:600;}
+.card-admin{display:flex;align-items:center;gap:7px;padding:0 18px 14px;}
+.chip{font-size:9px;font-weight:700;padding:3px 8px;border-radius:4px;letter-spacing:.05em;text-transform:uppercase;}
+.chip-pub{background:var(--green-bg);color:var(--green);}
+.chip-draft{background:var(--draft-bg);color:var(--draft);}
+.btn-xs{font-size:10px;padding:4px 10px;border-radius:5px;border:none;cursor:pointer;font-weight:600;}
+.btn-xs.edit{background:var(--blue-bg);color:var(--blue);}
+.btn-xs.del{background:#fef2f2;color:var(--danger);}
+
+/* ── EMPTY STATE ── */
+.empty{grid-column:1/-1;text-align:center;padding:72px 24px;}
+.empty h3{font-size:18px;font-weight:700;margin-bottom:8px;}
+.empty p{font-size:14px;color:var(--muted);}
+
+/* ── DARK BAND ── */
+.dark-band{background:#0a0a0a;padding:48px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:20px;}
+.dark-band .dl{font-size:9px;font-weight:600;letter-spacing:.14em;color:var(--orange);text-transform:uppercase;margin-bottom:8px;}
+.dark-band h2{font-size:32px;font-weight:800;text-transform:uppercase;color:#fff;line-height:1.1;}
+.dark-band p{font-size:12px;color:rgba(255,255,255,.45);margin-top:8px;font-style:italic;}
+
+/* ── DETAIL ── */
+.detail-cover{width:100%;max-height:400px;object-fit:cover;display:block;}
+.detail-cover-ph{width:100%;height:320px;background:var(--bg);display:flex;align-items:center;justify-content:center;font-size:48px;}
+.detail-wrap{max-width:800px;margin:0 auto;padding:40px 48px 72px;}
+.back-link{display:inline-flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;margin-bottom:28px;border:none;background:none;cursor:pointer;padding:0;}
+.back-link:hover{color:var(--dark);}
+.detail-title{font-size:38px;font-weight:800;text-transform:uppercase;line-height:1.08;letter-spacing:-.01em;margin:10px 0 18px;}
+.meta-row{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--muted);padding:14px 0;border-top:1px solid var(--border);border-bottom:1px solid var(--border);margin-bottom:32px;flex-wrap:wrap;}
+.meta-row .aut{color:var(--orange);font-weight:600;}
+.prose h2{font-size:18px;font-weight:700;text-transform:uppercase;letter-spacing:.02em;margin:28px 0 10px;}
+.prose h3{font-size:15px;font-weight:700;margin:22px 0 8px;}
+.prose p{font-size:14px;color:#374151;line-height:1.78;margin-bottom:14px;}
+.prose ul{padding-left:22px;margin-bottom:14px;}
+.prose li{font-size:14px;color:#374151;line-height:1.7;margin-bottom:5px;}
+.detail-admin-bar{display:flex;gap:10px;margin-top:40px;padding-top:32px;border-top:1px solid var(--border);align-items:center;}
+
+/* ── FORM ── */
+.form-outer{max-width:900px;margin:0 auto;padding:40px 48px 72px;}
+.form-heading{font-size:34px;font-weight:800;text-transform:uppercase;letter-spacing:-.01em;margin-bottom:4px;}
+.form-sub{font-size:13px;color:var(--muted);margin-bottom:28px;}
+.form-card{background:#fff;border:1px solid var(--border);border-radius:14px;padding:36px;box-shadow:0 2px 10px rgba(0,0,0,.05);}
+.field{margin-bottom:22px;}
+.label{display:block;font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--dark);margin-bottom:7px;}
+.label .req{color:var(--danger);}
+.inp{width:100%;padding:11px 14px;border:1px solid var(--border);border-radius:8px;font-size:13px;font-family:'Inter',sans-serif;color:var(--dark);outline:none;}
+.inp:focus{border-color:var(--orange);box-shadow:0 0 0 3px rgba(232,139,44,.12);}
+textarea.inp{resize:vertical;min-height:80px;}
+.char-count{text-align:right;font-size:10px;color:var(--muted);margin-top:3px;}
+.hint{font-size:11px;color:var(--muted);margin-top:4px;}
+
+/* image picker */
+.img-picker-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px;}
+.img-opt{border-radius:8px;overflow:hidden;border:2px solid var(--border);cursor:pointer;transition:border-color .15s;position:relative;}
+.img-opt.sel{border-color:var(--orange);}
+.img-opt img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block;}
+.img-opt .sel-badge{position:absolute;top:6px;right:6px;background:var(--orange);color:#fff;font-size:9px;font-weight:700;padding:2px 7px;border-radius:3px;display:none;}
+.img-opt.sel .sel-badge{display:block;}
+.img-label{font-size:10px;color:var(--muted);padding:5px 8px 7px;font-weight:500;}
+
+/* Quill-style editor */
+.editor-wrap{border:1px solid var(--border);border-radius:8px;overflow:hidden;}
+.editor-toolbar{background:var(--bg);border-bottom:1px solid var(--border);padding:8px 12px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+.t{font-size:12px;font-weight:700;color:var(--muted);padding:2px 4px;border-radius:3px;cursor:pointer;}
+.t:hover{background:var(--border);}
+.tsep{width:1px;height:14px;background:var(--border);}
+.editor-body{min-height:220px;padding:14px 16px;font-size:14px;color:var(--dark);outline:none;line-height:1.7;}
+.editor-body:empty:before{content:attr(data-placeholder);color:var(--muted);font-style:italic;}
+
+/* status toggle */
+.status-row{display:flex;gap:10px;}
+.status-opt{flex:1;padding:11px;text-align:center;border:2px solid var(--border);border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;}
+.status-opt.pub{border-color:var(--green);color:var(--green);background:var(--green-bg);}
+.status-opt.dft{border-color:var(--orange);color:var(--draft);background:var(--draft-bg);}
+
+/* buttons */
+.form-actions{display:flex;gap:10px;margin-top:28px;align-items:center;flex-wrap:wrap;}
+.btn{padding:11px 24px;border-radius:6px;border:none;font-size:13px;font-weight:600;letter-spacing:.04em;cursor:pointer;font-family:'Inter',sans-serif;}
+.btn-primary{background:var(--orange);color:#fff;}
+.btn-primary:hover{background:#d4791f;}
+.btn-secondary{background:transparent;color:var(--muted);border:1px solid var(--border);}
+.btn-dark{background:var(--dark);color:#fff;}
+.btn-dark:hover{background:#1f2937;}
+.btn-danger{background:transparent;color:var(--danger);border:1px solid #fca5a5;margin-left:auto;}
+
+/* toast */
+#toast{
+  position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(20px);
+  background:var(--dark);color:#fff;padding:12px 24px;border-radius:100px;
+  font-size:13px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,.2);
+  opacity:0;transition:all .3s;pointer-events:none;z-index:999;white-space:nowrap;
+}
+#toast.show{opacity:1;transform:translateX(-50%) translateY(0);}
+#toast.ok::before{content:"✓  ";}
+#toast.err{background:var(--danger);}
+#toast.err::before{content:"✕  ";}
+
+/* delete confirm overlay */
+#del-overlay{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:500;display:none;align-items:center;justify-content:center;}
+#del-overlay.on{display:flex;}
+.del-modal{background:#fff;border-radius:14px;padding:32px;max-width:400px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.2);}
+.del-modal h3{font-size:18px;font-weight:700;margin-bottom:8px;}
+.del-modal p{font-size:13px;color:var(--muted);line-height:1.6;margin-bottom:24px;}
+.del-modal .actions{display:flex;gap:10px;justify-content:flex-end;}
+</style>
+</head>
+<body>
+
+<!-- ══════════════ NAV (shared, re-rendered per screen) ══════════════ -->
+<nav class="sm-nav" id="nav">
+  <a class="sm-logo" href="#" onclick="goList();return false;">
+    <svg viewBox="0 0 24 24" fill="none">
+      <rect x="2" y="18" width="20" height="2.5" rx="1.2" fill="#e88b2c"/>
+      <rect x="5.5" y="5" width="2.5" height="13" rx="1.2" fill="#e88b2c"/>
+      <rect x="16" y="5" width="2.5" height="13" rx="1.2" fill="#e88b2c"/>
+      <rect x="2" y="3" width="20" height="2.5" rx="1.2" fill="#e88b2c"/>
+      <rect x="11" y="5" width="2" height="13" rx="1" fill="#e88b2c" opacity=".4"/>
+    </svg>
+    stickmodel.com
+  </a>
+  <div class="sm-links">
+    <span>ABOUT</span><span>PRICING</span><span>FAQ</span><span>CONTACT</span>
+    <span class="active" onclick="goList()">BLOG</span>
+  </div>
+  <div class="nav-right" id="nav-right"></div>
+</nav>
+
+<!-- ══════════════ SCREEN: LISTING ══════════════ -->
+<div class="screen on" id="sc-list">
+  <div class="hero">
+    <div class="hero-inner">
+      <div>
+        <div class="section-label">The Insights</div>
+        <div class="headline">Engineering<br>Blog</div>
+        <div class="hero-sub">Structural perspectives from the StickModel team — BIM, detailing, and delivery.</div>
+      </div>
+      <div id="hero-btn"></div>
+    </div>
+  </div>
+  <div class="filter-bar">
+    <button class="pill active" onclick="setFilter('all',this)">All Posts</button>
+    <button class="pill" onclick="setFilter('published',this)">Published</button>
+    <button class="pill admin-gate hidden" onclick="setFilter('draft',this)">Drafts</button>
+    <span class="post-count" id="post-count"></span>
+  </div>
+  <div class="card-grid" id="card-grid"></div>
+  <div class="dark-band">
+    <div>
+      <div class="dl">Ready to contribute?</div>
+      <h2>SHARE YOUR<br>EXPERTISE</h2>
+      <p>Admin access required to publish posts. Contact the StickModel team.</p>
+    </div>
+    <button class="btn btn-primary">CONTACT US</button>
+  </div>
+</div>
+
+<!-- ══════════════ SCREEN: DETAIL ══════════════ -->
+<div class="screen" id="sc-detail">
+  <div id="detail-content"></div>
+</div>
+
+<!-- ══════════════ SCREEN: FORM (create / edit) ══════════════ -->
+<div class="screen" id="sc-form">
+  <div class="form-outer">
+    <div class="form-heading" id="form-heading">New Post</div>
+    <div class="form-sub" id="form-sub">Share structural insights with the StickModel community.</div>
+    <div class="form-card">
+
+      <div class="field">
+        <label class="label">Title <span class="req">*</span></label>
+        <input class="inp" id="f-title" type="text" maxlength="120" placeholder="e.g. Optimising Grid Alignment for Multi-Story Frames"/>
+        <div class="char-count"><span id="tc">0</span> / 120</div>
+      </div>
+
+      <div class="field">
+        <label class="label">Excerpt <span class="req">*</span></label>
+        <textarea class="inp" id="f-excerpt" maxlength="300" rows="2" placeholder="Short summary shown on blog tiles…"></textarea>
+        <div class="char-count"><span id="ec">0</span> / 300</div>
+      </div>
+
+      <div class="field">
+        <label class="label">Cover Image <span class="req">*</span></label>
+        <div class="img-picker-grid" id="img-picker"></div>
+        <div class="hint">Click an image to select it as the post cover.</div>
+      </div>
+
+      <div class="field">
+        <label class="label">Body <span class="req">*</span></label>
+        <div class="editor-wrap">
+          <div class="editor-toolbar">
+            <span class="t" onclick="fmt('bold')"><b>B</b></span>
+            <span class="t" onclick="fmt('italic')"><i>I</i></span>
+            <span class="t" onclick="fmt('underline')"><u>U</u></span>
+            <div class="tsep"></div>
+            <span class="t" onclick="fmt('formatBlock','H2')">H2</span>
+            <span class="t" onclick="fmt('formatBlock','H3')">H3</span>
+            <div class="tsep"></div>
+            <span class="t" onclick="fmt('insertUnorderedList')">• List</span>
+            <span class="t" onclick="fmt('insertOrderedList')">1. List</span>
+            <div class="tsep"></div>
+            <span class="t" onclick="fmt('removeFormat')">Clear</span>
+          </div>
+          <div class="editor-body" id="f-body" contenteditable="true" data-placeholder="Write your engineering insights here…"></div>
+        </div>
+        <div class="hint">Min 20 characters.</div>
+      </div>
+
+      <div class="field">
+        <label class="label">Status</label>
+        <div class="status-row">
+          <div class="status-opt pub" id="opt-pub" onclick="setSt('published')">✅ Published</div>
+          <div class="status-opt" id="opt-dft" onclick="setSt('draft')">📝 Draft</div>
+        </div>
+      </div>
+
+      <div class="form-actions">
+        <button class="btn btn-primary" id="submit-btn" onclick="submitPost()">Publish Post</button>
+        <button class="btn btn-secondary" onclick="goList()">Cancel</button>
+        <button class="btn btn-danger hidden" id="del-btn" onclick="askDelete(editingId)">Delete Post</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- delete confirm -->
+<div id="del-overlay">
+  <div class="del-modal">
+    <h3>Delete this post?</h3>
+    <p id="del-msg">This action cannot be undone.</p>
+    <div class="actions">
+      <button class="btn btn-secondary" onclick="closeDelModal()">Cancel</button>
+      <button class="btn btn-danger" style="margin-left:0;border-radius:6px;padding:10px 20px;" onclick="confirmDelete()">Delete</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+/* ── DATA ── */
+let nextId = 4;
+let posts = [
+  {
+    id:1,
+    title:"Optimising Stick Model Accuracy for Long-Span Trusses",
+    excerpt:"How we achieve node-perfect wireframe delivery on complex truss geometries within a 24-hour window.",
+    body:`<h2>The Challenge</h2><p>Long-span trusses demand sub-millimetre node accuracy. A single misplaced reference point cascades into dozens of member errors downstream — exactly the kind of rework that adds days to a detailing programme.</p><h2>Grid Alignment First</h2><p>Every model starts with an automated grid pass. Each structural member is mapped against the project coordinate system before any 3D geometry is created. This eliminates the manual entry errors that account for roughly 80% of rework in traditional workflows and ensures the model is Tekla-ready from the moment it's delivered.</p><h2>Member Identification</h2><p>Beams, columns, and braces are labelled at the extraction stage using an intelligent naming schema drawn directly from the structural schedule. On import into Tekla Structures, profiles are matched automatically — zero renaming required.</p><h2>Result</h2><p>A complete, constructible 3D wireframe — grid-aligned, member-labelled, IFC-exported — delivered to your detailing team the next morning.</p>`,
+    image:"https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=450&fit=crop",
+    category:"BIM Workflows",
+    date:"Jan 14, 2025",
+    author:"StickModel Team",
+    status:"published"
+  },
+  {
+    id:2,
+    title:"From IFC to Tekla: Our Zero-Rework Import Workflow",
+    excerpt:"Native IFC exports from our pipeline feed directly into Tekla Structures with no manual clean-up required.",
+    body:`<h2>Why IFC Imports Usually Fail</h2><p>Most IFC files delivered to fabricators arrive as geometry-only dumps — no profiles, no naming conventions, no grid alignment. The detailer spends two days cleaning up before any real work can begin. We set out to fix that.</p><h2>Profile-Aware Export</h2><p>Our extraction engine reads the structural schedule alongside the drawings. Every beam, column and brace is exported with its correct section designation — W-shapes, HSS, angles, channels — keyed to the Tekla profile library by default.</p><h2>Grid and Level Data</h2><p>Grid lines and storey levels are embedded in the IFC as IfcGrid and IfcBuildingStorey objects. Tekla picks these up on import and places them automatically, so your team starts from a correctly oriented model every time.</p><ul><li>Zero manual grid placement</li><li>Zero section-profile reassignment</li><li>Zero coordinate-system corrections</li></ul><p>From upload to detailing in under 30 minutes.</p>`,
+    image:"https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&h=450&fit=crop",
+    category:"Tekla Structures",
+    date:"Feb 3, 2025",
+    author:"StickModel Team",
+    status:"published"
+  },
+  {
+    id:3,
+    title:"Automated Grid Systems and How They Eliminate Estimation Errors",
+    excerpt:"Coordinate mapping and grid alignment drawn directly from project documentation — zero manual entry, zero estimation drift.",
+    body:`<h2>The Estimation Problem</h2><p>Estimators working from 2D drawings manually pick off member lengths and quantities. Even experienced teams introduce 3–5% error on large projects — enough to blow the budget on a 2,000-tonne job.</p><h2>Grid-Driven Quantity Take-Off</h2><p>Our automated grid system reads column grid lines and bay dimensions directly from the drawing set. Member lengths are computed geometrically rather than scaled — eliminating the single largest source of estimation error.</p><h2>Live Quantity Reports</h2><p>As part of every stick-model delivery we include a structured quantity schedule: member by member, profile by profile, bay by bay. Feed it directly into your estimating software or send it straight to procurement.</p><p>Estimation that once took three days now takes three hours — and the numbers are right.</p>`,
+    image:"https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=800&h=450&fit=crop",
+    category:"Steel Design",
+    date:"Mar 12, 2025",
+    author:"StickModel Team",
+    status:"draft"
+  }
+];
+
+const IMAGES = [
+  {url:"https://images.unsplash.com/photo-1504307651254-35680f356dfd?w=800&h=450&fit=crop",label:"Steel Structure"},
+  {url:"https://images.unsplash.com/photo-1558618666-fcd25c85cd64?w=800&h=450&fit=crop",label:"Construction Site"},
+  {url:"https://images.unsplash.com/photo-1541888946425-d81bb19240f5?w=800&h=450&fit=crop",label:"Building Frame"},
+  {url:"https://images.unsplash.com/photo-1486325212027-8081e485255e?w=800&h=450&fit=crop",label:"Crane & Structure"},
+  {url:"https://images.unsplash.com/photo-1565008576549-57569a49371d?w=800&h=450&fit=crop",label:"Engineer Blueprint"},
+  {url:"https://images.unsplash.com/photo-1600585154340-be6161a56a0c?w=800&h=450&fit=crop",label:"Modern Architecture"},
+];
+
+let isAdmin = false;
+let currentFilter = 'all';
+let editingId = null;
+let selectedImg = IMAGES[0].url;
+let selectedStatus = 'published';
+let pendingDelId = null;
+
+/* ── NAV RENDER ── */
+function renderNav() {
+  const nr = document.getElementById('nav-right');
+  if (isAdmin) {
+    nr.innerHTML = `
+      <span class="admin-chip">ADMIN</span>
+      <button class="btn-primary btn" style="padding:7px 16px;font-size:11px;" onclick="goCreate()">+ New Post</button>
+      <button class="btn-signout" onclick="signOut()">Sign Out</button>`;
+    document.querySelectorAll('.admin-gate').forEach(el => el.classList.remove('hidden'));
+  } else {
+    nr.innerHTML = `<button class="btn-signin" onclick="signIn()">SIGN IN</button>`;
+    document.querySelectorAll('.admin-gate').forEach(el => el.classList.add('hidden'));
+  }
+  // hero btn
+  const hb = document.getElementById('hero-btn');
+  if (hb) hb.innerHTML = isAdmin
+    ? `<button class="btn btn-primary" onclick="goCreate()">+ New Post</button>`
+    : '';
+}
+
+function signIn() {
+  isAdmin = true; renderNav(); renderCards();
+  toast('Signed in as admin.','ok');
+}
+function signOut() {
+  isAdmin = false; currentFilter = 'all';
+  document.querySelectorAll('.pill').forEach((p,i) => p.classList.toggle('active', i===0));
+  renderNav(); renderCards();
+  toast('Signed out.');
+}
+
+/* ── SCREENS ── */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('on'));
+  document.getElementById(id).classList.add('on');
+  window.scrollTo(0,0);
+}
+
+function goList() { showScreen('sc-list'); renderCards(); }
+function goDetail(id) { renderDetail(id); showScreen('sc-detail'); }
+function goCreate() {
+  if (!isAdmin) return toast('Admin access required.','err');
+  editingId = null;
+  document.getElementById('form-heading').textContent = 'New Post';
+  document.getElementById('form-sub').textContent = 'Share structural insights with the StickModel community.';
+  document.getElementById('submit-btn').textContent = 'Publish Post';
+  document.getElementById('del-btn').classList.add('hidden');
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-excerpt').value = '';
+  document.getElementById('tc').textContent = '0';
+  document.getElementById('ec').textContent = '0';
+  document.getElementById('f-body').innerHTML = '';
+  selectedImg = IMAGES[0].url;
+  selectedStatus = 'published';
+  renderImgPicker();
+  setSt('published');
+  showScreen('sc-form');
+}
+function goEdit(id) {
+  if (!isAdmin) return;
+  const p = posts.find(x => x.id === id);
+  if (!p) return;
+  editingId = id;
+  document.getElementById('form-heading').textContent = 'Edit Post';
+  document.getElementById('form-sub').textContent = 'Update your post content and settings.';
+  document.getElementById('submit-btn').textContent = 'Save Changes';
+  document.getElementById('del-btn').classList.remove('hidden');
+  document.getElementById('f-title').value = p.title;
+  document.getElementById('f-excerpt').value = p.excerpt;
+  document.getElementById('tc').textContent = p.title.length;
+  document.getElementById('ec').textContent = p.excerpt.length;
+  document.getElementById('f-body').innerHTML = p.body;
+  selectedImg = p.image;
+  selectedStatus = p.status;
+  renderImgPicker();
+  setSt(p.status);
+  showScreen('sc-form');
+}
+
+/* ── CARD RENDER ── */
+function setFilter(f, btn) {
+  currentFilter = f;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  renderCards();
+}
+
+function renderCards() {
+  const grid = document.getElementById('card-grid');
+  let visible = posts.filter(p => {
+    if (!isAdmin) return p.status === 'published';
+    if (currentFilter === 'published') return p.status === 'published';
+    if (currentFilter === 'draft')     return p.status === 'draft';
+    return true;
+  });
+  document.getElementById('post-count').textContent = `${visible.length} post${visible.length !== 1 ? 's' : ''}`;
+  if (!visible.length) {
+    grid.innerHTML = `<div class="empty"><h3>No posts here</h3><p>${isAdmin ? 'Create your first post using "+ New Post".' : 'Check back soon for engineering insights.'}</p></div>`;
+    return;
+  }
+  grid.innerHTML = visible.map(p => {
+    const admin = isAdmin ? `
+      <div class="card-admin">
+        <span class="chip ${p.status==='published'?'chip-pub':'chip-draft'}">${p.status}</span>
+        <button class="btn-xs edit" onclick="event.stopPropagation();goEdit(${p.id})">Edit</button>
+        <button class="btn-xs del" onclick="event.stopPropagation();askDelete(${p.id})">Delete</button>
+      </div>` : '';
+    return `
+    <div class="card" onclick="goDetail(${p.id})">
+      <img class="card-img" src="${p.image}" alt="${esc(p.title)}" loading="lazy"/>
+      <div class="card-body">
+        <div class="card-meta">${esc(p.category)} &nbsp;·&nbsp; ${esc(p.date)}</div>
+        <div class="card-title">${esc(p.title)}</div>
+        <div class="card-excerpt">${esc(p.excerpt)}</div>
+        <div class="card-foot">
+          <div class="author-row"><div class="avatar">${initials(p.author)}</div>${esc(p.author)}</div>
+          <span class="read-more">Read More →</span>
+        </div>
+      </div>
+      ${admin}
+    </div>`;
+  }).join('');
+}
+
+/* ── DETAIL RENDER ── */
+function renderDetail(id) {
+  const p = posts.find(x => x.id === id);
+  if (!p) return goList();
+  const admin = isAdmin ? `
+    <div class="detail-admin-bar">
+      <button class="btn btn-primary" onclick="goEdit(${p.id})">Edit Post</button>
+      <button class="btn btn-secondary" onclick="goList()">← Back to Blog</button>
+      <button class="btn btn-danger" onclick="askDelete(${p.id})">Delete</button>
+    </div>` : `<div style="margin-top:32px;"><button class="btn btn-secondary" onclick="goList()">← Back to Blog</button></div>`;
+  const chip = isAdmin ? `<span class="chip ${p.status==='published'?'chip-pub':'chip-draft'}" style="margin-left:auto">${p.status}</span>` : '';
+  document.getElementById('detail-content').innerHTML = `
+    <img class="detail-cover" src="${p.image}" alt="${esc(p.title)}"/>
+    <div class="detail-wrap">
+      <button class="back-link" onclick="goList()">← The Insights</button>
+      <div class="section-label">${esc(p.category)}</div>
+      <div class="detail-title">${esc(p.title)}</div>
+      <div class="meta-row">
+        <span class="aut">By ${esc(p.author)}</span>
+        <span>·</span><span>${esc(p.date)}</span>
+        <span>·</span><span>5 min read</span>
+        ${chip}
+      </div>
+      <div class="prose">${p.body}</div>
+      ${admin}
+    </div>`;
+}
+
+/* ── FORM LOGIC ── */
+document.getElementById('f-title').addEventListener('input', e => {
+  document.getElementById('tc').textContent = e.target.value.length;
+});
+document.getElementById('f-excerpt').addEventListener('input', e => {
+  document.getElementById('ec').textContent = e.target.value.length;
+});
+
+function fmt(cmd, val) {
+  document.getElementById('f-body').focus();
+  document.execCommand(cmd, false, val || null);
+}
+
+function setSt(val) {
+  selectedStatus = val;
+  const pub = document.getElementById('opt-pub');
+  const dft = document.getElementById('opt-dft');
+  pub.className = 'status-opt' + (val==='published' ? ' pub' : '');
+  dft.className = 'status-opt' + (val==='draft' ? ' dft' : '');
+  document.getElementById('submit-btn').textContent = val==='published' ? 'Publish Post' : 'Save Draft';
+}
+
+function renderImgPicker() {
+  document.getElementById('img-picker').innerHTML = IMAGES.map((img,i) => `
+    <div class="img-opt ${selectedImg===img.url?'sel':''}" onclick="pickImg('${img.url}',this)">
+      <img src="${img.url}" alt="${img.label}" loading="lazy"/>
+      <div class="sel-badge">✓ Selected</div>
+      <div class="img-label">${img.label}</div>
+    </div>`).join('');
+}
+
+function pickImg(url, el) {
+  selectedImg = url;
+  document.querySelectorAll('.img-opt').forEach(o => o.classList.remove('sel'));
+  el.classList.add('sel');
+}
+
+function submitPost() {
+  const title = document.getElementById('f-title').value.trim();
+  const excerpt = document.getElementById('f-excerpt').value.trim();
+  const body = document.getElementById('f-body').innerHTML.trim();
+  const bodyTxt = document.getElementById('f-body').innerText.trim();
+  if (title.length < 3) return toast('Title must be at least 3 characters.','err');
+  if (title.length > 120) return toast('Title is too long.','err');
+  if (!excerpt) return toast('Excerpt is required.','err');
+  if (bodyTxt.length < 20) return toast('Body must be at least 20 characters.','err');
+  if (!selectedImg) return toast('Please select a cover image.','err');
+
+  const now = new Date().toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+  if (editingId) {
+    const p = posts.find(x => x.id === editingId);
+    Object.assign(p, { title, excerpt, body, image: selectedImg, status: selectedStatus, date: p.date });
+    toast('Post updated!');
+    goDetail(editingId);
+  } else {
+    const np = { id: nextId++, title, excerpt, body, image: selectedImg, category: 'Insights', date: now, author: 'StickModel Team', status: selectedStatus };
+    posts.unshift(np);
+    toast('Post published!');
+    goDetail(np.id);
+  }
+}
+
+/* ── DELETE ── */
+function askDelete(id) {
+  pendingDelId = id;
+  const p = posts.find(x => x.id === id);
+  document.getElementById('del-msg').textContent = p ? `"${p.title}" will be permanently removed.` : 'This cannot be undone.';
+  document.getElementById('del-overlay').classList.add('on');
+}
+function closeDelModal() { document.getElementById('del-overlay').classList.remove('on'); pendingDelId = null; }
+function confirmDelete() {
+  if (!pendingDelId) return closeDelModal();
+  posts = posts.filter(x => x.id !== pendingDelId);
+  closeDelModal();
+  toast('Post deleted.');
+  goList();
+}
+
+/* ── TOAST ── */
+let tt;
+function toast(msg, type='ok') {
+  const el = document.getElementById('toast');
+  el.textContent = msg; el.className = `show ${type}`;
+  clearTimeout(tt); tt = setTimeout(() => el.className='', 3000);
+}
+
+/* ── UTILS ── */
+function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function initials(name){ return name.split(' ').map(w=>w[0]).join('').slice(0,2).toUpperCase(); }
+
+/* ── INIT ── */
+renderImgPicker();
+renderNav();
+renderCards();
+</script>
+</body>
+</html>
