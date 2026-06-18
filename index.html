@@ -1,0 +1,1238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StickModel — Insights</title>
+
+  <!-- ── SUPABASE ── -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+
+  <!-- ── QUILL rich-text editor ── -->
+  <link  href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet" />
+  <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+
+  <!-- ── DOMPurify (XSS sanitiser) ── -->
+  <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+
+  <!-- ── Google Fonts ── -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    /* ─────────────────── RESET & BASE ─────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --navy:    #0b1e38;
+      --navy2:   #142a4a;
+      --blue:    #1a56db;
+      --blue-lt: #3b82f6;
+      --amber:   #e07b12;
+      --amber-lt:#f59e0b;
+      --bg:      #f1f5f9;
+      --card:    #ffffff;
+      --border:  #e2e8f0;
+      --text:    #1e293b;
+      --muted:   #64748b;
+      --danger:  #dc2626;
+      --green:   #16a34a;
+      --radius:  12px;
+      --shadow:  0 2px 12px rgba(0,0,0,.08);
+      --shadow-lg: 0 8px 32px rgba(0,0,0,.12);
+    }
+
+    html, body { height: 100%; font-family: 'Inter', sans-serif; color: var(--text); background: var(--bg); }
+
+    a { text-decoration: none; color: inherit; }
+    img { display: block; max-width: 100%; }
+    button { cursor: pointer; border: none; font-family: inherit; }
+
+    /* ─────────────────── TOPNAV ─────────────────── */
+    #topnav {
+      position: sticky; top: 0; z-index: 100;
+      background: var(--navy);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 32px; height: 60px;
+      box-shadow: 0 2px 16px rgba(0,0,0,.3);
+    }
+    .nav-logo {
+      display: flex; align-items: center; gap: 10px;
+      font-weight: 800; font-size: 1.1rem; color: #fff; letter-spacing: -.3px;
+    }
+    .nav-logo svg { width: 28px; height: 28px; }
+    .nav-logo span.accent { color: var(--amber); }
+
+    .nav-right { display: flex; align-items: center; gap: 12px; }
+
+    .btn-new {
+      background: var(--amber); color: #fff;
+      padding: 7px 16px; border-radius: 8px;
+      font-size: .85rem; font-weight: 600;
+      transition: background .15s;
+    }
+    .btn-new:hover { background: var(--amber-lt); }
+
+    .btn-login {
+      background: rgba(255,255,255,.1); color: #fff;
+      padding: 7px 16px; border-radius: 8px;
+      font-size: .85rem; font-weight: 500;
+      transition: background .15s;
+    }
+    .btn-login:hover { background: rgba(255,255,255,.18); }
+
+    .user-pill {
+      display: flex; align-items: center; gap: 8px;
+      background: rgba(255,255,255,.08); border-radius: 8px;
+      padding: 6px 12px; color: #fff; font-size: .82rem;
+    }
+    .user-pill .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+
+    /* ─────────────────── LAYOUT ─────────────────── */
+    #app { max-width: 1140px; margin: 0 auto; padding: 40px 24px 80px; }
+
+    /* ─────────────────── SCREENS ─────────────────── */
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* ─────────────────── HERO (listing page) ─────────────────── */
+    .hero {
+      background: linear-gradient(135deg, var(--navy) 0%, var(--navy2) 100%);
+      border-radius: var(--radius); padding: 48px 40px; margin-bottom: 40px;
+      color: #fff; position: relative; overflow: hidden;
+    }
+    .hero::after {
+      content: '';
+      position: absolute; right: -40px; top: -40px;
+      width: 280px; height: 280px; border-radius: 50%;
+      background: rgba(255,255,255,.04); pointer-events: none;
+    }
+    .hero h1 { font-size: 2.2rem; font-weight: 800; line-height: 1.15; }
+    .hero h1 span { color: var(--amber); }
+    .hero p { margin-top: 10px; color: rgba(255,255,255,.65); font-size: .95rem; max-width: 520px; }
+
+    /* ─────────────────── FILTERS ─────────────────── */
+    .filter-row {
+      display: flex; align-items: center; gap: 12px; margin-bottom: 28px; flex-wrap: wrap;
+    }
+    .tab-pill {
+      padding: 7px 18px; border-radius: 100px; border: 1px solid var(--border);
+      background: var(--card); font-size: .84rem; font-weight: 500; color: var(--muted);
+      transition: all .15s;
+    }
+    .tab-pill.active, .tab-pill:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    /* ─────────────────── BLOG GRID ─────────────────── */
+    .blog-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+    @media (max-width: 900px) { .blog-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 560px) { .blog-grid { grid-template-columns: 1fr; } }
+
+    .blog-card {
+      background: var(--card); border-radius: var(--radius); overflow: hidden;
+      box-shadow: var(--shadow); border: 1px solid var(--border);
+      cursor: pointer; transition: transform .18s, box-shadow .18s;
+      display: flex; flex-direction: column;
+    }
+    .blog-card:hover { transform: translateY(-4px); box-shadow: var(--shadow-lg); }
+
+    .card-thumb {
+      width: 100%; aspect-ratio: 16/9; object-fit: cover;
+      background: var(--border);
+    }
+    .card-thumb-placeholder {
+      width: 100%; aspect-ratio: 16/9;
+      background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2rem;
+    }
+
+    .card-body { padding: 18px 20px 20px; flex: 1; display: flex; flex-direction: column; }
+
+    .card-meta {
+      display: flex; align-items: center; gap: 8px;
+      font-size: .75rem; color: var(--muted); margin-bottom: 8px;
+    }
+    .card-meta .status-chip {
+      padding: 2px 8px; border-radius: 4px; font-weight: 600; font-size: .7rem;
+    }
+    .chip-published { background: #dcfce7; color: #16a34a; }
+    .chip-draft     { background: #fef9c3; color: #854d0e; }
+
+    .card-title {
+      font-size: 1rem; font-weight: 700; line-height: 1.35;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .card-excerpt {
+      font-size: .83rem; color: var(--muted); line-height: 1.55;
+      display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+      flex: 1;
+    }
+    .card-footer {
+      margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .card-author { display: flex; align-items: center; gap: 8px; font-size: .78rem; color: var(--muted); }
+    .avatar {
+      width: 26px; height: 26px; border-radius: 50%;
+      background: var(--navy); color: #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: .65rem; font-weight: 700; flex-shrink: 0;
+    }
+    .read-more { font-size: .78rem; color: var(--blue); font-weight: 600; }
+
+    /* Admin card actions */
+    .card-admin-bar {
+      display: flex; gap: 8px; padding: 0 20px 14px;
+    }
+    .btn-sm {
+      padding: 5px 12px; border-radius: 6px;
+      font-size: .75rem; font-weight: 600;
+    }
+    .btn-edit { background: #eff6ff; color: var(--blue); }
+    .btn-edit:hover { background: #dbeafe; }
+    .btn-delete { background: #fef2f2; color: var(--danger); }
+    .btn-delete:hover { background: #fee2e2; }
+
+    /* ─────────────────── EMPTY STATE ─────────────────── */
+    .empty-state {
+      grid-column: 1/-1; text-align: center; padding: 64px 24px;
+    }
+    .empty-icon { font-size: 3rem; margin-bottom: 16px; }
+    .empty-state h3 { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
+    .empty-state p { color: var(--muted); font-size: .9rem; }
+
+    /* ─────────────────── PAGINATION ─────────────────── */
+    .pagination { display: flex; justify-content: center; gap: 8px; margin-top: 36px; }
+    .page-btn {
+      width: 36px; height: 36px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--card);
+      font-size: .85rem; font-weight: 500; color: var(--text);
+      transition: all .15s;
+    }
+    .page-btn.active, .page-btn:hover { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+    /* ─────────────────── DETAIL PAGE ─────────────────── */
+    #screen-detail { max-width: 780px; margin: 0 auto; }
+
+    .back-link {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: .85rem; font-weight: 500; color: var(--muted);
+      margin-bottom: 28px; transition: color .15s;
+    }
+    .back-link:hover { color: var(--text); }
+
+    .detail-cover {
+      width: 100%; aspect-ratio: 16/9; object-fit: cover;
+      border-radius: var(--radius); margin-bottom: 32px;
+      background: var(--border);
+    }
+    .detail-cover-placeholder {
+      width: 100%; aspect-ratio: 16/9;
+      border-radius: var(--radius); margin-bottom: 32px;
+      background: linear-gradient(135deg, #e2e8f0, #cbd5e1);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 4rem;
+    }
+
+    .detail-title {
+      font-size: 2rem; font-weight: 800; line-height: 1.2; margin-bottom: 16px;
+    }
+    .detail-meta {
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      font-size: .82rem; color: var(--muted); margin-bottom: 32px;
+      padding-bottom: 24px; border-bottom: 1px solid var(--border);
+    }
+    .detail-meta .sep { color: var(--border); }
+
+    .detail-body {
+      font-size: 1rem; line-height: 1.75; color: var(--text);
+    }
+    .detail-body h1, .detail-body h2, .detail-body h3 {
+      margin: 28px 0 12px; font-weight: 700;
+    }
+    .detail-body h1 { font-size: 1.5rem; }
+    .detail-body h2 { font-size: 1.25rem; }
+    .detail-body h3 { font-size: 1.05rem; }
+    .detail-body p { margin-bottom: 14px; }
+    .detail-body ul, .detail-body ol { padding-left: 24px; margin-bottom: 14px; }
+    .detail-body li { margin-bottom: 6px; }
+    .detail-body a { color: var(--blue); text-decoration: underline; }
+    .detail-body strong { font-weight: 700; }
+    .detail-body em { font-style: italic; }
+    .detail-body blockquote {
+      border-left: 4px solid var(--amber); padding-left: 16px;
+      color: var(--muted); font-style: italic; margin: 20px 0;
+    }
+    .detail-body img { border-radius: 8px; margin: 16px 0; }
+
+    .detail-admin-bar {
+      display: flex; gap: 10px; margin-top: 36px;
+      padding-top: 28px; border-top: 1px solid var(--border);
+    }
+
+    /* ─────────────────── FORM (create / edit) ─────────────────── */
+    #screen-form { max-width: 860px; margin: 0 auto; }
+
+    .form-header { margin-bottom: 32px; }
+    .form-header h2 { font-size: 1.6rem; font-weight: 800; }
+    .form-header p { color: var(--muted); font-size: .9rem; margin-top: 4px; }
+
+    .form-card {
+      background: var(--card); border-radius: var(--radius);
+      border: 1px solid var(--border); padding: 32px;
+      box-shadow: var(--shadow);
+    }
+
+    .field { margin-bottom: 24px; }
+    .field label {
+      display: block; font-size: .82rem; font-weight: 600;
+      color: var(--text); margin-bottom: 6px;
+    }
+    .field label .req { color: var(--danger); margin-left: 2px; }
+
+    .field input[type="text"],
+    .field textarea,
+    .field select {
+      width: 100%; padding: 10px 14px;
+      border: 1px solid var(--border); border-radius: 8px;
+      font-size: .9rem; font-family: inherit; color: var(--text);
+      transition: border-color .15s, box-shadow .15s;
+      outline: none; background: #fff;
+    }
+    .field input:focus, .field textarea:focus, .field select:focus {
+      border-color: var(--blue); box-shadow: 0 0 0 3px rgba(26,86,219,.1);
+    }
+    .field .hint { font-size: .75rem; color: var(--muted); margin-top: 4px; }
+    .field .char-count { text-align: right; font-size: .72rem; color: var(--muted); margin-top: 2px; }
+
+    /* Image upload zone */
+    .upload-zone {
+      border: 2px dashed var(--border); border-radius: var(--radius);
+      padding: 32px; text-align: center; cursor: pointer;
+      background: #f8fafc; transition: all .15s;
+    }
+    .upload-zone:hover, .upload-zone.drag-over {
+      border-color: var(--blue); background: #eff6ff;
+    }
+    .upload-zone input[type="file"] { display: none; }
+    .upload-zone .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+    .upload-zone p { font-size: .85rem; color: var(--muted); }
+    .upload-zone p strong { color: var(--blue); }
+
+    .upload-preview {
+      margin-top: 12px; position: relative; display: inline-block;
+    }
+    .upload-preview img {
+      max-height: 180px; border-radius: 8px; border: 1px solid var(--border);
+    }
+    .upload-preview .remove-img {
+      position: absolute; top: -8px; right: -8px;
+      width: 24px; height: 24px; border-radius: 50%;
+      background: var(--danger); color: #fff; font-size: .75rem;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+    }
+
+    /* Quill editor */
+    .quill-wrapper { border-radius: 8px; overflow: hidden; }
+    .quill-wrapper .ql-toolbar { border-radius: 8px 8px 0 0; border-color: var(--border); }
+    .quill-wrapper .ql-container { border-color: var(--border); border-radius: 0 0 8px 8px; font-size: .9rem; min-height: 260px; }
+    .quill-wrapper .ql-editor { min-height: 240px; }
+
+    /* Status toggle */
+    .status-row { display: flex; gap: 10px; }
+    .status-opt {
+      flex: 1; padding: 10px 0; border-radius: 8px;
+      border: 2px solid var(--border); background: var(--card);
+      font-size: .85rem; font-weight: 600; text-align: center;
+      cursor: pointer; transition: all .15s;
+    }
+    .status-opt.selected[data-val="published"] { border-color: var(--green); background: #f0fdf4; color: var(--green); }
+    .status-opt.selected[data-val="draft"]     { border-color: var(--amber); background: #fffbeb; color: #854d0e; }
+
+    /* Form actions */
+    .form-actions { display: flex; gap: 12px; margin-top: 28px; }
+    .btn-primary {
+      padding: 11px 28px; border-radius: 8px;
+      background: var(--blue); color: #fff;
+      font-size: .9rem; font-weight: 600;
+      transition: background .15s;
+    }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary {
+      padding: 11px 20px; border-radius: 8px;
+      background: var(--card); color: var(--text);
+      border: 1px solid var(--border); font-size: .9rem; font-weight: 500;
+      transition: background .15s;
+    }
+    .btn-secondary:hover { background: var(--bg); }
+    .btn-danger-outline {
+      padding: 11px 20px; border-radius: 8px;
+      background: transparent; color: var(--danger);
+      border: 1px solid #fca5a5; font-size: .9rem; font-weight: 500;
+      margin-left: auto; transition: all .15s;
+    }
+    .btn-danger-outline:hover { background: #fef2f2; }
+
+    /* ─────────────────── LOGIN MODAL ─────────────────── */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5);
+      display: none; align-items: center; justify-content: center; z-index: 200;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--card); border-radius: 16px;
+      padding: 36px 32px; width: 100%; max-width: 420px;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal h2 { font-size: 1.4rem; font-weight: 800; margin-bottom: 4px; }
+    .modal .modal-sub { color: var(--muted); font-size: .85rem; margin-bottom: 24px; }
+    .modal .field { margin-bottom: 18px; }
+    .modal-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 24px; }
+    .btn-full { width: 100%; padding: 12px; font-size: .95rem; }
+    .modal-close { float: right; background: none; color: var(--muted); font-size: 1.2rem; }
+    .modal-close:hover { color: var(--text); }
+    .modal-err { background: #fef2f2; color: var(--danger); border-radius: 8px; padding: 10px 14px; font-size: .83rem; display: none; margin-bottom: 14px; }
+
+    /* ─────────────────── TOAST ─────────────────── */
+    #toast {
+      position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--navy); color: #fff; padding: 12px 24px; border-radius: 100px;
+      font-size: .875rem; font-weight: 500; box-shadow: var(--shadow-lg);
+      opacity: 0; transition: all .3s; pointer-events: none; z-index: 300; white-space: nowrap;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    #toast.success::before { content: '✓  '; }
+    #toast.error { background: var(--danger); }
+    #toast.error::before { content: '✕  '; }
+
+    /* ─────────────────── SKELETON LOADER ─────────────────── */
+    .skel {
+      background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 50%, #e2e8f0 75%);
+      background-size: 200% 100%; animation: skel-anim 1.4s infinite; border-radius: 6px;
+    }
+    @keyframes skel-anim { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+    .skel-card { background: var(--card); border-radius: var(--radius); border: 1px solid var(--border); overflow: hidden; }
+    .skel-img  { width: 100%; aspect-ratio: 16/9; }
+    .skel-body { padding: 18px 20px 20px; }
+    .skel-line { height: 12px; margin-bottom: 8px; }
+    .skel-line.w60 { width: 60%; }
+    .skel-line.w80 { width: 80%; }
+    .skel-line.w40 { width: 40%; }
+
+    /* ─────────────────── UPLOAD PROGRESS ─────────────────── */
+    .upload-progress { margin-top: 10px; }
+    .progress-bar { height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+    .progress-fill { height: 100%; background: var(--blue); border-radius: 2px; transition: width .2s; }
+
+    /* ─────────────────── MISC ─────────────────── */
+    .section-heading {
+      font-size: 1.1rem; font-weight: 700; margin-bottom: 20px;
+      display: flex; align-items: center; gap: 10px;
+    }
+    .section-heading .count {
+      background: var(--navy); color: #fff; border-radius: 100px;
+      padding: 2px 10px; font-size: .75rem;
+    }
+  </style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════
+     TOP NAVIGATION
+════════════════════════════════════ -->
+<nav id="topnav">
+  <a class="nav-logo" href="#/blogs" onclick="navigate('blogs')">
+    <!-- Stick-model logo mark (structural frame) -->
+    <svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="2"  y="24" width="28" height="3" rx="1.5" fill="#e07b12"/>
+      <rect x="7"  y="8"  width="3"  height="16" rx="1.5" fill="white"/>
+      <rect x="22" y="8"  width="3"  height="16" rx="1.5" fill="white"/>
+      <rect x="2"  y="5"  width="28" height="3"  rx="1.5" fill="white"/>
+      <rect x="14" y="8"  width="3"  height="16" rx="1.5" fill="rgba(255,255,255,.4)"/>
+    </svg>
+    Stick<span class="accent">Model</span>
+    <span style="font-weight:300;color:rgba(255,255,255,.4);font-size:.85rem;margin-left:2px">Insights</span>
+  </a>
+
+  <div class="nav-right" id="nav-right">
+    <button class="btn-login" onclick="openLoginModal()">Admin Login</button>
+  </div>
+</nav>
+
+<!-- ════════════════════════════════════
+     APP SHELL
+════════════════════════════════════ -->
+<div id="app">
+
+  <!-- ── BLOGS LISTING ── -->
+  <div id="screen-list" class="screen active">
+    <div class="hero">
+      <h1>Engineering <span>Insights</span></h1>
+      <p>Thoughts on structural modeling, BIM workflows, steel design, and project delivery from the StickModel team.</p>
+    </div>
+
+    <div class="filter-row">
+      <button class="tab-pill active" onclick="setFilter('all', this)">All Posts</button>
+      <button class="tab-pill" onclick="setFilter('published', this)">Published</button>
+      <button class="tab-pill admin-only" onclick="setFilter('draft', this)" style="display:none">Drafts</button>
+    </div>
+
+    <div class="section-heading">
+      <span>Latest Posts</span>
+      <span class="count" id="post-count">0</span>
+    </div>
+
+    <div class="blog-grid" id="blog-grid">
+      <!-- Skeleton loaders -->
+      ${Array(6).fill(0).map(() => `
+      <div class="skel-card">
+        <div class="skel skel-img"></div>
+        <div class="skel-body">
+          <div class="skel skel-line w40"></div>
+          <div class="skel skel-line w80" style="height:16px;margin-top:8px"></div>
+          <div class="skel skel-line w60" style="margin-top:4px"></div>
+          <div class="skel skel-line w40" style="margin-top:14px"></div>
+        </div>
+      </div>`).join('')}
+    </div>
+
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <!-- ── BLOG DETAIL ── -->
+  <div id="screen-detail" class="screen">
+    <a class="back-link" href="#/blogs" onclick="navigate('blogs')">
+      ← Back to Insights
+    </a>
+    <div id="detail-content"></div>
+  </div>
+
+  <!-- ── CREATE / EDIT FORM ── -->
+  <div id="screen-form" class="screen">
+    <div class="form-header">
+      <h2 id="form-title">New Post</h2>
+      <p id="form-subtitle">Share your expertise with the StickModel community.</p>
+    </div>
+
+    <div class="form-card">
+      <!-- Title -->
+      <div class="field">
+        <label>Title <span class="req">*</span></label>
+        <input type="text" id="f-title" maxlength="120" placeholder="e.g. Optimising Stick Model Accuracy for Long-Span Trusses" />
+        <div class="char-count"><span id="title-len">0</span> / 120</div>
+      </div>
+
+      <!-- Excerpt -->
+      <div class="field">
+        <label>Excerpt <span class="req">*</span></label>
+        <textarea id="f-excerpt" rows="2" maxlength="300" placeholder="A short summary shown on the blog tiles (max 300 chars)"></textarea>
+        <div class="char-count"><span id="excerpt-len">0</span> / 300</div>
+      </div>
+
+      <!-- Cover image -->
+      <div class="field">
+        <label>Cover Image <span class="req">*</span></label>
+        <div class="upload-zone" id="upload-zone" onclick="document.getElementById('f-image').click()"
+             ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+          <input type="file" id="f-image" accept="image/jpeg,image/png,image/webp" onchange="handleImageSelect(event)" />
+          <div class="upload-icon">🖼️</div>
+          <p><strong>Click to upload</strong> or drag & drop</p>
+          <p>JPG, PNG, WebP — max 5 MB — recommended 1280×720</p>
+        </div>
+        <div class="upload-preview" id="upload-preview" style="display:none">
+          <img id="preview-img" src="" alt="Preview" />
+          <button class="remove-img" onclick="removeImage()" title="Remove image">✕</button>
+        </div>
+        <div class="upload-progress" id="upload-progress" style="display:none">
+          <div class="progress-bar"><div class="progress-fill" id="progress-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+
+      <!-- Body -->
+      <div class="field">
+        <label>Body <span class="req">*</span></label>
+        <div class="quill-wrapper">
+          <div id="quill-editor"></div>
+        </div>
+        <div class="hint">Min 20 characters.</div>
+      </div>
+
+      <!-- Status -->
+      <div class="field">
+        <label>Publish Status</label>
+        <div class="status-row">
+          <button class="status-opt selected" data-val="published" onclick="selectStatus('published', this)">✅ Published</button>
+          <button class="status-opt"          data-val="draft"     onclick="selectStatus('draft', this)">📝 Draft</button>
+        </div>
+      </div>
+
+      <!-- Actions -->
+      <div class="form-actions">
+        <button class="btn-primary" onclick="submitPost()">Publish Post</button>
+        <button class="btn-secondary" onclick="navigate('blogs')">Cancel</button>
+        <button class="btn-danger-outline" id="delete-btn" style="display:none" onclick="deletePost()">Delete Post</button>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /#app -->
+
+<!-- ════════════════════════════════════
+     LOGIN MODAL
+════════════════════════════════════ -->
+<div class="modal-backdrop" id="login-modal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeLoginModal()">✕</button>
+    <h2>Admin Login</h2>
+    <p class="modal-sub">Sign in to manage blog posts.</p>
+    <div class="modal-err" id="login-err"></div>
+    <div class="field">
+      <label>Email</label>
+      <input type="email" id="login-email" placeholder="admin@stickmodel.com" />
+    </div>
+    <div class="field">
+      <label>Password</label>
+      <input type="password" id="login-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter')doLogin()" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-primary btn-full" onclick="doLogin()">Sign In</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ════════════════════════════════════
+     JAVASCRIPT
+════════════════════════════════════ -->
+<script>
+/* ──────────────────────────────────────────────────────────
+   CONFIG — replace with your Supabase project credentials
+   ────────────────────────────────────────────────────────── */
+const SUPABASE_URL      = 'https://YOUR_PROJECT_ID.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY_HERE';
+
+/* ──────────────────────────────────────────────────────────
+   SUPABASE SETUP SQL (run once in Supabase SQL editor):
+
+   create extension if not exists "pgcrypto";
+
+   create table blog_posts (
+     id           uuid primary key default gen_random_uuid(),
+     title        text not null,
+     excerpt      text,
+     body         text not null,
+     image_url    text,
+     thumbnail_url text,
+     slug         text unique,
+     author_id    uuid references auth.users(id),
+     author_name  text,
+     status       text not null default 'draft' check (status in ('published','draft')),
+     created_at   timestamptz not null default now(),
+     updated_at   timestamptz not null default now()
+   );
+
+   alter table blog_posts enable row level security;
+
+   -- Public reads published posts
+   create policy "Public read published" on blog_posts
+     for select using (status = 'published');
+
+   -- Admins read all (including drafts)
+   create policy "Admin read all" on blog_posts
+     for select using (
+       (select raw_user_meta_data->>'is_admin' from auth.users where id = auth.uid()) = 'true'
+     );
+
+   -- Admins insert/update/delete
+   create policy "Admin write" on blog_posts
+     for all using (
+       (select raw_user_meta_data->>'is_admin' from auth.users where id = auth.uid()) = 'true'
+     );
+
+   -- To mark a user as admin (run from Supabase Auth dashboard or:)
+   -- update auth.users set raw_user_meta_data = raw_user_meta_data || '{"is_admin":true}'
+   -- where email = 'admin@stickmodel.com';
+
+   -- Storage: create a bucket named "blog-images" (public)
+   ────────────────────────────────────────────────────────── */
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+/* ──────────────────────────────────────────────────────────
+   STATE
+   ────────────────────────────────────────────────────────── */
+let currentUser   = null;
+let isAdmin       = false;
+let currentFilter = 'all';
+let currentPage   = 1;
+const PAGE_SIZE   = 12;
+let totalCount    = 0;
+let currentSlug   = null;
+let editingId     = null;
+let selectedFile  = null;
+let selectedStatus = 'published';
+let quill         = null;
+
+/* ──────────────────────────────────────────────────────────
+   INIT
+   ────────────────────────────────────────────────────────── */
+async function init() {
+  // Auth state — guard against placeholder/unreachable Supabase URL
+  try {
+    const result = await Promise.race([
+      db.auth.getSession(),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 4000))
+    ]);
+    if (result?.data?.session?.user) setUser(result.data.session.user);
+  } catch (_) { /* Supabase unreachable or not configured yet */ }
+
+  db.auth.onAuthStateChange((_ev, sess) => {
+    setUser(sess?.user ?? null);
+  });
+
+  // Init Quill
+  quill = new Quill('#quill-editor', {
+    theme: 'snow',
+    modules: {
+      toolbar: [
+        [{ header: [1, 2, 3, false] }],
+        ['bold', 'italic', 'underline', 'strike'],
+        ['blockquote', 'code-block'],
+        [{ list: 'ordered' }, { list: 'bullet' }],
+        ['link', 'image'],
+        ['clean']
+      ]
+    },
+    placeholder: 'Write your insights here…'
+  });
+
+  // Handle image embed inside quill
+  const toolbar = quill.getModule('toolbar');
+  toolbar.addHandler('image', () => {
+    const input = document.createElement('input');
+    input.type = 'file'; input.accept = 'image/*';
+    input.onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const url = await uploadInlineImage(file);
+      if (url) {
+        const range = quill.getSelection(true);
+        quill.insertEmbed(range.index, 'image', url);
+      }
+    };
+    input.click();
+  });
+
+  // Route on load
+  handleRoute();
+  window.addEventListener('hashchange', handleRoute);
+}
+
+function setUser(user) {
+  currentUser = user;
+  isAdmin     = user?.user_metadata?.is_admin === true;
+  renderNav();
+  document.querySelectorAll('.admin-only').forEach(el => {
+    el.style.display = isAdmin ? '' : 'none';
+  });
+}
+
+function renderNav() {
+  const nr = document.getElementById('nav-right');
+  if (isAdmin) {
+    nr.innerHTML = `
+      <span class="user-pill">
+        <span class="dot"></span>
+        ${currentUser.email}
+      </span>
+      <button class="btn-new" onclick="navigate('create')">+ New Post</button>
+      <button class="btn-login" onclick="doLogout()">Sign Out</button>`;
+  } else {
+    nr.innerHTML = `<button class="btn-login" onclick="openLoginModal()">Admin Login</button>`;
+  }
+}
+
+/* ──────────────────────────────────────────────────────────
+   ROUTING
+   ────────────────────────────────────────────────────────── */
+function navigate(where, param) {
+  if (where === 'blogs')  { location.hash = '#/blogs'; return; }
+  if (where === 'create') { location.hash = '#/blogs/create'; return; }
+  if (where === 'edit')   { location.hash = `#/blogs/edit/${param}`; return; }
+  if (where === 'post')   { location.hash = `#/blogs/${param}`; return; }
+}
+
+function handleRoute() {
+  const hash = location.hash || '#/blogs';
+  const parts = hash.replace('#/', '').split('/');
+  // #/blogs
+  if (parts[0] === 'blogs') {
+    if (!parts[1])                        return showScreen('list');
+    if (parts[1] === 'create')            return showCreateForm();
+    if (parts[1] === 'edit' && parts[2])  return showEditForm(parts[2]);
+    // else slug
+    return showDetailBySlug(parts[1]);
+  }
+  showScreen('list');
+}
+
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(`screen-${name}`).classList.add('active');
+  window.scrollTo(0, 0);
+  if (name === 'list') loadPosts();
+}
+
+/* ──────────────────────────────────────────────────────────
+   LISTING PAGE
+   ────────────────────────────────────────────────────────── */
+function setFilter(f, btn) {
+  currentFilter = f; currentPage = 1;
+  document.querySelectorAll('.tab-pill').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  loadPosts();
+}
+
+async function loadPosts() {
+  const grid = document.getElementById('blog-grid');
+  grid.innerHTML = renderSkeletons(6);
+
+  let query = db.from('blog_posts').select('*', { count: 'exact' });
+
+  if (!isAdmin || currentFilter === 'published') {
+    query = query.eq('status', 'published');
+  } else if (currentFilter === 'draft') {
+    query = query.eq('status', 'draft');
+  }
+
+  query = query.order('created_at', { ascending: false })
+               .range((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE - 1);
+
+  const { data, error, count } = await query;
+  totalCount = count ?? 0;
+  document.getElementById('post-count').textContent = totalCount;
+
+  if (error) { grid.innerHTML = `<div class="empty-state"><div class="empty-icon">⚠️</div><h3>Couldn't load posts</h3><p>${error.message}</p></div>`; return; }
+
+  if (!data || data.length === 0) {
+    const msg = isAdmin ? 'Create your first post using the "New Post" button.' : 'Check back soon for engineering insights.';
+    grid.innerHTML = `<div class="empty-state"><div class="empty-icon">📰</div><h3>No blogs yet</h3><p>${msg}</p></div>`;
+    renderPagination();
+    return;
+  }
+
+  grid.innerHTML = data.map(post => renderCard(post)).join('');
+  renderPagination();
+}
+
+function renderCard(post) {
+  const date = new Date(post.created_at).toLocaleDateString('en-US', { year:'numeric', month:'short', day:'numeric' });
+  const initials = (post.author_name || 'SM').split(' ').map(w => w[0]).join('').slice(0,2).toUpperCase();
+  const thumb = post.thumbnail_url || post.image_url;
+  const statusChip = isAdmin ? `<span class="status-chip ${post.status === 'published' ? 'chip-published' : 'chip-draft'}">${post.status}</span>` : '';
+
+  const adminBar = isAdmin ? `
+    <div class="card-admin-bar">
+      <button class="btn-sm btn-edit" onclick="event.stopPropagation();navigate('edit','${post.id}')">Edit</button>
+      <button class="btn-sm btn-delete" onclick="event.stopPropagation();confirmDelete('${post.id}','${escHtml(post.title)}')">Delete</button>
+    </div>` : '';
+
+  return `
+    <div class="blog-card" onclick="navigate('post','${post.slug || post.id}')">
+      ${thumb
+        ? `<img class="card-thumb" src="${escHtml(thumb)}" alt="${escHtml(post.title)}" loading="lazy" />`
+        : `<div class="card-thumb-placeholder">🏗️</div>`}
+      <div class="card-body">
+        <div class="card-meta">
+          ${statusChip}
+          <span>${date}</span>
+        </div>
+        <div class="card-title">${escHtml(post.title)}</div>
+        ${post.excerpt ? `<div class="card-excerpt">${escHtml(post.excerpt)}</div>` : ''}
+        <div class="card-footer">
+          <div class="card-author">
+            <div class="avatar">${initials}</div>
+            ${escHtml(post.author_name || 'StickModel')}
+          </div>
+          <span class="read-more">Read →</span>
+        </div>
+      </div>
+      ${adminBar}
+    </div>`;
+}
+
+function renderPagination() {
+  const pag = document.getElementById('pagination');
+  const pages = Math.ceil(totalCount / PAGE_SIZE);
+  if (pages <= 1) { pag.innerHTML = ''; return; }
+  pag.innerHTML = Array.from({length: pages}, (_, i) => i + 1).map(p =>
+    `<button class="page-btn ${p === currentPage ? 'active' : ''}" onclick="gotoPage(${p})">${p}</button>`
+  ).join('');
+}
+
+function gotoPage(p) { currentPage = p; loadPosts(); window.scrollTo(0, 300); }
+
+/* ──────────────────────────────────────────────────────────
+   DETAIL PAGE
+   ────────────────────────────────────────────────────────── */
+async function showDetailBySlug(slug) {
+  showScreen('detail');
+  const content = document.getElementById('detail-content');
+  content.innerHTML = `<div style="padding:60px 0;text-align:center"><div class="skel" style="height:300px;border-radius:12px;margin-bottom:24px"></div><div class="skel skel-line w60" style="height:24px;margin-bottom:12px"></div><div class="skel skel-line w80" style="height:12px;margin-bottom:8px"></div></div>`;
+
+  // Try slug first, then id
+  let { data, error } = await db.from('blog_posts').select('*').eq('slug', slug).single();
+  if (!data) ({ data, error } = await db.from('blog_posts').select('*').eq('id', slug).single());
+  if (error || !data) {
+    content.innerHTML = `<div class="empty-state"><div class="empty-icon">😕</div><h3>Post not found</h3><p>This post may have been removed or the link is incorrect.</p></div>`;
+    return;
+  }
+
+  currentSlug = data.id;
+  const date = new Date(data.created_at).toLocaleDateString('en-US', { year:'numeric', month:'long', day:'numeric' });
+  const sanitizedBody = DOMPurify.sanitize(data.body, { USE_PROFILES: { html: true } });
+  const adminBar = isAdmin ? `
+    <div class="detail-admin-bar">
+      <button class="btn-primary" onclick="navigate('edit','${data.id}')">Edit Post</button>
+      <button class="btn-danger-outline" onclick="confirmDelete('${data.id}','${escHtml(data.title)}')">Delete</button>
+    </div>` : '';
+
+  document.title = `${data.title} — StickModel Insights`;
+
+  content.innerHTML = `
+    ${data.image_url
+      ? `<img class="detail-cover" src="${escHtml(data.image_url)}" alt="${escHtml(data.title)}" />`
+      : `<div class="detail-cover-placeholder">🏗️</div>`}
+    <h1 class="detail-title">${escHtml(data.title)}</h1>
+    <div class="detail-meta">
+      <span>${date}</span>
+      <span class="sep">·</span>
+      <span>By ${escHtml(data.author_name || 'StickModel')}</span>
+      ${isAdmin ? `<span class="sep">·</span><span class="status-chip ${data.status === 'published' ? 'chip-published' : 'chip-draft'}">${data.status}</span>` : ''}
+    </div>
+    <div class="detail-body">${sanitizedBody}</div>
+    ${adminBar}`;
+}
+
+/* ──────────────────────────────────────────────────────────
+   CREATE / EDIT FORM
+   ────────────────────────────────────────────────────────── */
+function showCreateForm() {
+  if (!isAdmin) { navigate('blogs'); return toast('Admin access required.', 'error'); }
+  editingId = null; selectedFile = null; selectedStatus = 'published';
+  document.getElementById('form-title').textContent = 'New Post';
+  document.getElementById('form-subtitle').textContent = 'Share your expertise with the StickModel community.';
+  document.getElementById('f-title').value = '';
+  document.getElementById('f-excerpt').value = '';
+  document.getElementById('title-len').textContent = '0';
+  document.getElementById('excerpt-len').textContent = '0';
+  document.getElementById('upload-preview').style.display = 'none';
+  document.getElementById('delete-btn').style.display = 'none';
+  document.querySelector('.btn-primary').textContent = 'Publish Post';
+  if (quill) quill.setText('');
+  selectStatus('published', document.querySelector('.status-opt[data-val="published"]'));
+  showScreen('form');
+}
+
+async function showEditForm(id) {
+  if (!isAdmin) { navigate('blogs'); return toast('Admin access required.', 'error'); }
+  editingId = id; selectedFile = null;
+  document.getElementById('form-title').textContent = 'Edit Post';
+  document.getElementById('form-subtitle').textContent = 'Update your post content.';
+  document.getElementById('delete-btn').style.display = '';
+  document.querySelector('.btn-primary').textContent = 'Save Changes';
+  showScreen('form');
+
+  const { data, error } = await db.from('blog_posts').select('*').eq('id', id).single();
+  if (error || !data) return toast('Could not load post.', 'error');
+
+  document.getElementById('f-title').value = data.title;
+  document.getElementById('f-excerpt').value = data.excerpt || '';
+  document.getElementById('title-len').textContent = data.title.length;
+  document.getElementById('excerpt-len').textContent = (data.excerpt || '').length;
+  if (quill) quill.clipboard.dangerouslyPasteHTML(data.body || '');
+  selectedStatus = data.status;
+  selectStatus(data.status, document.querySelector(`.status-opt[data-val="${data.status}"]`));
+
+  if (data.image_url) {
+    document.getElementById('preview-img').src = data.image_url;
+    document.getElementById('upload-preview').style.display = '';
+  }
+}
+
+// Char counters
+document.getElementById('f-title').addEventListener('input', e => {
+  document.getElementById('title-len').textContent = e.target.value.length;
+});
+document.getElementById('f-excerpt').addEventListener('input', e => {
+  document.getElementById('excerpt-len').textContent = e.target.value.length;
+});
+
+function selectStatus(val, btn) {
+  selectedStatus = val;
+  document.querySelectorAll('.status-opt').forEach(b => b.classList.remove('selected'));
+  if (btn) btn.classList.add('selected');
+  document.querySelector('.btn-primary').textContent = val === 'published' ? 'Publish Post' : 'Save Draft';
+}
+
+/* ──────────────────────────────────────────────────────────
+   IMAGE UPLOAD
+   ────────────────────────────────────────────────────────── */
+function handleDragOver(e)  { e.preventDefault(); document.getElementById('upload-zone').classList.add('drag-over'); }
+function handleDragLeave(e) { document.getElementById('upload-zone').classList.remove('drag-over'); }
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('upload-zone').classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) processImageFile(file);
+}
+function handleImageSelect(e) { if (e.target.files[0]) processImageFile(e.target.files[0]); }
+
+function processImageFile(file) {
+  if (!file.type.match(/image\/(jpeg|png|webp)/)) return toast('Only JPG, PNG, WebP allowed.', 'error');
+  if (file.size > 5 * 1024 * 1024) return toast('Image must be under 5 MB.', 'error');
+  selectedFile = file;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    document.getElementById('preview-img').src = e.target.result;
+    document.getElementById('upload-preview').style.display = '';
+  };
+  reader.readAsDataURL(file);
+}
+
+function removeImage() {
+  selectedFile = null;
+  document.getElementById('upload-preview').style.display = 'none';
+  document.getElementById('f-image').value = '';
+  if (editingId) {
+    // mark for clearing on save
+    document.getElementById('preview-img').src = '';
+  }
+}
+
+async function uploadCoverImage(file, postId) {
+  const ext = file.name.split('.').pop();
+  const path = `covers/${postId}.${ext}`;
+  document.getElementById('upload-progress').style.display = '';
+  document.getElementById('progress-fill').style.width = '30%';
+
+  const { data, error } = await db.storage.from('blog-images').upload(path, file, { upsert: true, contentType: file.type });
+  document.getElementById('progress-fill').style.width = '80%';
+  if (error) { document.getElementById('upload-progress').style.display = 'none'; throw error; }
+  document.getElementById('progress-fill').style.width = '100%';
+
+  const { data: { publicUrl } } = db.storage.from('blog-images').getPublicUrl(path);
+  setTimeout(() => { document.getElementById('upload-progress').style.display = 'none'; }, 400);
+  return publicUrl;
+}
+
+async function uploadInlineImage(file) {
+  const ext = file.name.split('.').pop();
+  const path = `inline/${Date.now()}.${ext}`;
+  const { error } = await db.storage.from('blog-images').upload(path, file, { contentType: file.type });
+  if (error) { toast('Image upload failed.', 'error'); return null; }
+  const { data: { publicUrl } } = db.storage.from('blog-images').getPublicUrl(path);
+  return publicUrl;
+}
+
+/* ──────────────────────────────────────────────────────────
+   SUBMIT / SAVE
+   ────────────────────────────────────────────────────────── */
+async function submitPost() {
+  const title   = document.getElementById('f-title').value.trim();
+  const excerpt = document.getElementById('f-excerpt').value.trim();
+  const body    = quill.root.innerHTML.trim();
+  const bodyText = quill.getText().trim();
+
+  // Validation
+  if (title.length < 3)    return toast('Title must be at least 3 characters.', 'error');
+  if (title.length > 120)  return toast('Title is too long (max 120).', 'error');
+  if (bodyText.length < 20) return toast('Body must be at least 20 characters.', 'error');
+  if (!editingId && !selectedFile && !document.getElementById('preview-img').src.includes('http')) {
+    return toast('Please upload a cover image.', 'error');
+  }
+
+  const btn = document.querySelector('.btn-primary');
+  btn.disabled = true; btn.textContent = 'Saving…';
+
+  try {
+    let imageUrl = null;
+    let slug = generateSlug(title);
+
+    if (editingId) {
+      // Update
+      let updateData = { title, excerpt, body, status: selectedStatus, slug, updated_at: new Date().toISOString() };
+
+      if (selectedFile) {
+        imageUrl = await uploadCoverImage(selectedFile, editingId);
+        updateData.image_url = imageUrl;
+        updateData.thumbnail_url = imageUrl;
+      } else if (!document.getElementById('preview-img').src.includes('http')) {
+        updateData.image_url = null;
+        updateData.thumbnail_url = null;
+      }
+
+      const { error } = await db.from('blog_posts').update(updateData).eq('id', editingId);
+      if (error) throw error;
+      toast('Post updated!');
+      navigate('post', slug);
+    } else {
+      // Insert — need id first for image path
+      const { data: ins, error: insErr } = await db.from('blog_posts').insert({
+        title, excerpt, body, status: selectedStatus, slug,
+        author_id: currentUser.id,
+        author_name: currentUser.user_metadata?.full_name || currentUser.email.split('@')[0],
+      }).select().single();
+      if (insErr) throw insErr;
+
+      if (selectedFile) {
+        imageUrl = await uploadCoverImage(selectedFile, ins.id);
+        await db.from('blog_posts').update({ image_url: imageUrl, thumbnail_url: imageUrl }).eq('id', ins.id);
+      }
+
+      toast('Post published!');
+      navigate('post', slug);
+    }
+  } catch (err) {
+    toast(err.message || 'Something went wrong.', 'error');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = selectedStatus === 'published' ? 'Publish Post' : 'Save Draft';
+  }
+}
+
+function generateSlug(title) {
+  return title.toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 80) + '-' + Date.now().toString(36);
+}
+
+/* ──────────────────────────────────────────────────────────
+   DELETE
+   ────────────────────────────────────────────────────────── */
+function confirmDelete(id, title) {
+  if (!confirm(`Delete "${title}"?\n\nThis cannot be undone.`)) return;
+  deletePostById(id);
+}
+function deletePost() {
+  if (editingId) confirmDelete(editingId, document.getElementById('f-title').value);
+}
+async function deletePostById(id) {
+  const { error } = await db.from('blog_posts').delete().eq('id', id);
+  if (error) return toast(error.message, 'error');
+  toast('Post deleted.');
+  navigate('blogs');
+}
+
+/* ──────────────────────────────────────────────────────────
+   AUTH
+   ────────────────────────────────────────────────────────── */
+function openLoginModal()  { document.getElementById('login-modal').classList.add('open'); }
+function closeLoginModal() { document.getElementById('login-modal').classList.remove('open'); document.getElementById('login-err').style.display = 'none'; }
+
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const errEl = document.getElementById('login-err');
+  errEl.style.display = 'none';
+
+  const { data, error } = await db.auth.signInWithPassword({ email, password: pass });
+  if (error) { errEl.textContent = error.message; errEl.style.display = ''; return; }
+
+  if (!data.user?.user_metadata?.is_admin) {
+    await db.auth.signOut();
+    errEl.textContent = 'Access denied. This account does not have admin privileges.';
+    errEl.style.display = '';
+    return;
+  }
+
+  closeLoginModal();
+  toast('Signed in successfully!');
+}
+
+async function doLogout() {
+  await db.auth.signOut();
+  toast('Signed out.');
+  navigate('blogs');
+}
+
+/* ──────────────────────────────────────────────────────────
+   UTILS
+   ────────────────────────────────────────────────────────── */
+function escHtml(str) {
+  return String(str || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderSkeletons(n) {
+  return Array(n).fill(0).map(() => `
+    <div class="skel-card">
+      <div class="skel skel-img"></div>
+      <div class="skel-body">
+        <div class="skel skel-line w40"></div>
+        <div class="skel skel-line w80" style="height:16px;margin-top:8px"></div>
+        <div class="skel skel-line w60" style="margin-top:4px"></div>
+        <div class="skel skel-line w40" style="margin-top:14px"></div>
+      </div>
+    </div>`).join('');
+}
+
+let toastTimer;
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { el.className = ''; }, 3200);
+}
+
+// Close modal on backdrop click
+document.getElementById('login-modal').addEventListener('click', e => {
+  if (e.target === e.currentTarget) closeLoginModal();
+});
+
+/* ──────────────────────────────────────────────────────────
+   SEO meta updater
+   ────────────────────────────────────────────────────────── */
+function setMeta(title, description, image) {
+  document.title = title;
+  setOrCreate('meta[name="description"]', 'name', 'description', 'content', description);
+  setOrCreate('meta[property="og:title"]', 'property', 'og:title', 'content', title);
+  setOrCreate('meta[property="og:description"]', 'property', 'og:description', 'content', description);
+  if (image) setOrCreate('meta[property="og:image"]', 'property', 'og:image', 'content', image);
+}
+function setOrCreate(sel, attr, attrVal, prop, val) {
+  let el = document.querySelector(sel);
+  if (!el) { el = document.createElement('meta'); el.setAttribute(attr, attrVal); document.head.appendChild(el); }
+  el.setAttribute(prop, val);
+}
+
+// Set default meta
+setMeta('StickModel Insights', 'Thoughts on structural modeling, BIM workflows, steel design, and project delivery from the StickModel team.', '');
+
+/* ──────────────────────────────────────────────────────────
+   START
+   ────────────────────────────────────────────────────────── */
+init();
+</script>
+
+<!-- ════════════════════════════════════
+     SEO / HEAD META
+════════════════════════════════════ -->
+<meta name="description" content="Thoughts on structural modeling, BIM workflows, steel design, and project delivery from the StickModel team." />
+<meta property="og:title"       content="StickModel Insights" />
+<meta property="og:description" content="Engineering perspectives from the StickModel team." />
+<meta property="og:type"        content="website" />
+<meta name="twitter:card"       content="summary_large_image" />
+
+</body>
+</html>
